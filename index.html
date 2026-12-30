@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:," />
+  <title>霧影密室聚落｜3D 密室逃脫專案</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0d131a; font-family: "Noto Sans TC", system-ui, sans-serif; color: #f1f5f9; }
+    #scene-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+    #game-container { display: none; position: fixed; inset: 0; z-index: 20; background: #090d12; justify-content: center; align-items: center; }
+    #game-container.active { display: flex; }
+    #hud { position: fixed; top: 14px; left: 14px; z-index: 10; background: rgba(13, 19, 26, 0.78); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(6px); line-height: 1.5; font-size: 14px; max-width: 320px; }
+    #hud .title { font-weight: 700; color: #67e8f9; font-size: 15px; }
+    #prompt-banner, #result-banner { position: fixed; left: 50%; transform: translateX(-50%); z-index: 15; padding: 10px 20px; border-radius: 999px; font-weight: 700; display: none; }
+    #prompt-banner { bottom: 150px; background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; color: #e0f2fe; font-size: 15px; }
+    #result-banner { top: 20px; background: rgba(6, 78, 59, 0.94); border: 1px solid #34d399; color: #ecfdf5; font-size: 16px; }
+    #exit-game-btn { display: none; position: fixed; top: 14px; right: 14px; z-index: 30; padding: 8px 14px; border-radius: 8px; border: 1px solid #f87171; background: rgba(127, 29, 29, 0.85); color: #fff; font-weight: 700; cursor: pointer; }
+    #exit-game-btn.active { display: block; }
+    #mobile-controls { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+    .dpad { position: fixed; bottom: 22px; left: 22px; display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px); gap: 8px; pointer-events: auto; }
+    .ctrl-btn { border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.5); background: rgba(15, 23, 42, 0.75); color: #f8fafc; font-size: 20px; font-weight: 700; cursor: pointer; touch-action: none; }
+    #btn-up { grid-column: 2; grid-row: 1; }
+    #btn-left { grid-column: 1; grid-row: 2; }
+    #btn-down { grid-column: 2; grid-row: 2; }
+    #btn-right { grid-column: 3; grid-row: 2; }
+    #btn-door { position: fixed; right: 24px; bottom: 36px; width: 96px; height: 96px; border-radius: 50%; border: 2px solid #22d3ee; background: rgba(8, 145, 178, 0.78); color: #ecfeff; font-size: 16px; font-weight: 800; pointer-events: auto; cursor: pointer; touch-action: none; }
+    #diag-box { position: fixed; top: 14px; right: 14px; z-index: 9999; max-width: 460px; background: rgba(127, 29, 29, 0.95); color: #fff; border: 1px solid #fca5a5; border-radius: 12px; padding: 12px 14px; font-family: monospace; font-size: 12px; line-height: 1.5; display: none; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+  <div id="game-container"></div>
+  <button id="exit-game-btn" type="button">返回聚落</button>
+  <div id="diag-box"></div>
+
+  <div id="hud">
+    <div class="title">霧影密室聚落</div>
+    <div>操作：WASD / 方向鍵移動，E 或點「開門」進入密室</div>
+    <div id="hud-status">狀態：探索中｜已破關次數：0</div>
+  </div>
+
+  <div id="prompt-banner">按 E 或點「開門」推開霧影密室館大門</div>
+  <div id="result-banner"></div>
+
+  <div id="mobile-controls">
+    <div class="dpad">
+      <button id="btn-up" class="ctrl-btn" type="button">▲</button>
+      <button id="btn-left" class="ctrl-btn" type="button">◀</button>
+      <button id="btn-down" class="ctrl-btn" type="button">▼</button>
+      <button id="btn-right" class="ctrl-btn" type="button">▶</button>
+    </div>
+    <button id="btn-door" type="button">開門</button>
+  </div>
+
+  <!-- 先用一般腳本檢查必要檔案是否存在，再載入遊戲 -->
+  <script>
+    (async () => {
+      const files = ['./lib/three.module.js', './lib/p5.min.js', './game/sketch.js', './main.js', './data/questions.csv'];
+      const missing = [];
+      for (const f of files) {
+        try {
+          const res = await fetch(f, { cache: 'no-store' });
+          if (!res.ok) missing.push(`${f} (HTTP ${res.status})`);
+        } catch (err) {
+          missing.push(`${f} (無法連線)`);
+        }
+      }
+      if (missing.length > 0) {
+        const box = document.getElementById('diag-box');
+        box.style.display = 'block';
+        box.textContent = '【缺檔或路徑錯誤】\n' + missing.join('\n') + '\n\n請確認 Live Server 開在 index.html 同層資料夾。';
+      }
+    })();
+  </script>
+  <script src="./lib/p5.min.js"></script>
+  <script src="./game/sketch.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
